@@ -29,8 +29,10 @@ footer{color:var(--mut);margin-top:44px;font-size:14px;line-height:1.6}
 <h2>Seven pillars, in rotation</h2>
 <div class="pillars"><span>🌍 Earth &amp; space</span><span>🧠 The body</span><span>💶 Money &amp; systems</span><span>⚙️ Technology</span><span>⚡ Energy</span><span>🏺 History &amp; materials</span><span>🛠️ Practical life</span></div>
 
-<h2 id="latest">Latest Shorts</h2>
-<div class="grid">
+<h2 id="latest">Latest videos</h2>
+<p class="note" id="feed-status">Showing the saved catalogue. Checking the channel feed for newer videos…</p>
+<div class="grid" id="latest-grid">
+<a class="card" href="https://youtube.com/shorts/VWeidjlqoq0"><img src="https://i.ytimg.com/vi/VWeidjlqoq0/hqdefault.jpg" alt="How Taste Works: The Tongue Map Is a Myth"><div><b>How Taste Works: The Tongue Map Is a Myth</b><small>The body · taste, not territories</small></div></a>
 <a class="card" href="https://youtube.com/shorts/aiNugIbjVBU"><img src="https://i.ytimg.com/vi/aiNugIbjVBU/hqdefault.jpg" alt="Double Speed, Triple Stopping Room?"><div><b>Double Speed, Triple Stopping Room?</b><small>Practical life · braking distance</small></div></a>
 <a class="card" href="https://youtube.com/shorts/uyeFQ3_E6Rw"><img src="https://i.ytimg.com/vi/uyeFQ3_E6Rw/hqdefault.jpg" alt="Lead to Gold: 3 Protons, 29 Picograms"><div><b>Lead to Gold: 3 Protons, 29 Picograms</b><small>History &amp; materials · alchemy vs chemistry</small></div></a>
 <a class="card" href="https://youtube.com/shorts/GTEnjT1VilM"><img src="https://i.ytimg.com/vi/GTEnjT1VilM/hqdefault.jpg" alt="Wind, Solar, Hydro: How Renewables Work"><div><b>Wind, Solar, Hydro: How Renewables Work</b><small>Energy</small></div></a>
@@ -52,4 +54,46 @@ footer{color:var(--mut);margin-top:44px;font-size:14px;line-height:1.6}
 <p class="note">Every episode starts from sources, shows the mechanism with its own animation, and states its original angle explicitly. AI assistance is disclosed on YouTube. Sources and corrections belong here, next to the video they support — not buried in a description.</p>
 
 <footer>Athanor Pragma — currently publishing as Mechanora on YouTube. New Short daily.<br>Some links on this site may be affiliate links; they will always be labelled as such.</footer>
-</main></body></html>
+</main>
+<script>
+(function(){
+  var CHANNEL_ID='UCgmiSJdYCKcFz3NcdXcljJg';
+  var RSS_URL='https://www.youtube.com/feeds/videos.xml?channel_id='+CHANNEL_ID;
+  var grid=document.getElementById('latest-grid');
+  var status=document.getElementById('feed-status');
+  if(!grid||!status)return;
+  function videoId(url){var m=String(url||'').match(/(?:shorts\/|watch\?v=|youtu\.be\/)([A-Za-z0-9_-]{6,})/);return m?m[1]:null;}
+  function existingIds(){var ids={};grid.querySelectorAll('a.card').forEach(function(a){var id=videoId(a.href);if(id)ids[id]=true;});return ids;}
+  function addVideos(videos,source){
+    var seen=existingIds(), added=0, frag=document.createDocumentFragment();
+    videos.forEach(function(v){
+      var id=v.id||videoId(v.url); if(!id||seen[id]||!v.title)return; seen[id]=true;
+      var a=document.createElement('a');a.className='card';a.href='https://youtube.com/shorts/'+id;
+      var img=document.createElement('img');img.src='https://i.ytimg.com/vi/'+id+'/hqdefault.jpg';img.alt=v.title;img.loading='lazy';
+      var div=document.createElement('div'),b=document.createElement('b'),small=document.createElement('small');
+      b.textContent=v.title;small.textContent='New from the channel feed';
+      div.appendChild(b);div.appendChild(small);a.appendChild(img);a.appendChild(div);frag.appendChild(a);added++;
+    });
+    if(added)grid.insertBefore(frag,grid.firstChild);
+    status.textContent=added?('Updated from '+source+': '+added+' newer video'+(added>1?'s':'')+' added. Saved catalogue kept below.'):'Channel feed checked via '+source+'; saved catalogue is already up to date.';
+    return true;
+  }
+  function fromJson(data){return (data.videos||[]).map(function(v){return{id:v.id,title:v.title,url:v.url};});}
+  function tryVideosJson(){
+    return fetch('videos.json',{cache:'no-cache'}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();})
+      .then(function(d){return addVideos(fromJson(d),'the site feed snapshot');});
+  }
+  function tryRssProxy(){
+    var url='https://api.rss2json.com/v1/api.json?rss_url='+encodeURIComponent(RSS_URL);
+    return fetch(url).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();})
+      .then(function(d){if(d.status!=='ok'||!d.items)throw new Error('feed');return addVideos(d.items.map(function(i){return{title:i.title,url:i.link};}),'the live channel RSS feed');});
+  }
+  // YouTube RSS sends no CORS header, so browsers cannot read it directly.
+  // Try a CORS-readable RSS conversion first, then the same-origin snapshot
+  // refreshed by GitHub Actions. Static cards remain the honest fallback.
+  tryRssProxy().catch(function(){return tryVideosJson();}).catch(function(){
+    status.textContent='Live feed unavailable right now; showing the saved catalogue.';
+  });
+})();
+</script>
+</body></html>
